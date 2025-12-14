@@ -2,28 +2,38 @@ server:
   port: 8081
 spring:
   application:
-    name: hmdp
+    name: hm-dianping
   datasource:
-    driver-class-name: com.mysql.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.238.128:3306/hm-dianping?useSSL=false&serverTimezone=UTC
     username: root
-    password: 123
+    password: 123456
   redis:
-    host: 192.168.150.101
-    port: 6379
-    password: 123321
-    lettuce:
-      pool:
-        max-active: 10
-        max-idle: 10
-        min-idle: 1
-        time-between-eviction-runs: 10s
+    data:
+      host: 192.168.238.128
+      port: 6379
+      password: 123456
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 10
+          min-idle: 1
+          time-between-eviction-runs: 10s
+  rabbitmq:
+    host: localhost      # 重点：直接填 localhost
+    port: 5672           # 注意：代码连的是 5672，浏览器看的是 15672
+    username: guest
+    password: guest
+    # 确认消息投递（做高并发/秒杀项目时通常需要开启）
+    publisher-confirm-type: correlated
+    publisher-returns: true
   jackson:
     default-property-inclusion: non_null # JSON处理时忽略非空字段
-mybatis-plus:
-  type-aliases-package: com.hmdp.entity # 别名扫描包
 logging:
   level:
-    com.hmdp: debug
-  pattern:
-    dateformat: mm:ss.SSS
+    com.hmdp: info
+mybatis-plus:
+  configuration:
+    # 开启 SQL 打印，这样你就能看到到底执行了什么 SQL
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    type-aliases-package: com.hmdp.entity # 别名扫描包

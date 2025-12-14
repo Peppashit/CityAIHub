@@ -9,6 +9,8 @@ import com.hmdp.mapper.ShopMapper;
 import com.hmdp.service.IShopService;
 import com.hmdp.utils.CacheClient;
 import com.hmdp.utils.SystemConstants;
+import lombok.extern.slf4j.Slf4j;
+import org.redisson.api.RBloomFilter;
 import org.springframework.data.geo.Distance;
 import org.springframework.data.geo.GeoResult;
 import org.springframework.data.geo.GeoResults;
@@ -33,6 +35,7 @@ import static com.hmdp.utils.RedisConstants.*;
  * @since 2021-12-22
  */
 @Service
+@Slf4j
 public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IShopService {
 
 
@@ -41,9 +44,14 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
 
     @Resource
     private CacheClient cacheClient;
-
+    @Resource
+    private RBloomFilter<Long> shopBloomFilter;
     @Override
     public Result queryById(Long id) {
+        if (!shopBloomFilter.contains(id)) {
+            log.info("布隆过滤器拦截，店铺ID {} 不存在", id);
+            return Result.fail("店铺不存在");
+        }
         // 解决缓存穿透
         Shop shop = cacheClient
                 .queryWithPassThrough(CACHE_SHOP_KEY, id, Shop.class, this::getById, CACHE_SHOP_TTL, TimeUnit.MINUTES);
@@ -130,5 +138,20 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         }
         // 6.返回
         return Result.ok(shops);
+    }
+    /**
+     * 新增店铺时，同步添加到布隆过滤器
+     */
+    @Transactional
+    @Override
+    public Result saveShop(Shop shop) {
+        // 保存到数据库
+        save(shop);
+
+        // 添加到布隆过滤器
+        shopBloomFilter.add(shop.getId());
+        log.info("新店铺 {} 已添加到布隆过滤器", shop.getId());
+
+        return Result.ok(shop.getId());
     }
 }

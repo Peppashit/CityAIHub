@@ -1,6 +1,10 @@
 package com.hmdp;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.copier.CopyOptions;
+import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Shop;
+import com.hmdp.entity.User;
 import com.hmdp.service.impl.ShopServiceImpl;
 import com.hmdp.utils.CacheClient;
 import com.hmdp.utils.RedisIdWorker;
@@ -11,7 +15,11 @@ import org.springframework.data.redis.connection.RedisGeoCommands;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import javax.annotation.Resource;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -22,7 +30,7 @@ import java.util.stream.Collectors;
 
 import static com.hmdp.utils.RedisConstants.CACHE_SHOP_KEY;
 import static com.hmdp.utils.RedisConstants.SHOP_GEO_KEY;
-
+import cn.hutool.core.lang.UUID;
 @SpringBootTest
 class HmDianPingApplicationTests {
 
@@ -39,7 +47,49 @@ class HmDianPingApplicationTests {
     private StringRedisTemplate stringRedisTemplate;
 
     private ExecutorService es = Executors.newFixedThreadPool(500);
+    @Test
+    void createToken() throws IOException {
+        PrintWriter printWriter = new PrintWriter(new FileWriter("D:\\tokens.txt"));
+        for (int i = 0; i < 1000; i++) {
+            // 1. 生成用户
+            User user = new User();
+            user.setPhone("1380000" + String.format("%04d", i));
+            user.setNickName("user_" + i);
+            user.setIcon("");
 
+            // 🔥🔥🔥 关键修正：手动给一个 ID！否则 Redis 里没有 ID！🔥🔥🔥
+            // 假设数据库里已经有了这些用户，或者我们只是模拟测试，给个假ID即可
+            user.setId((long) (i + 1));
+
+            // 2. 转为 UserDTO
+            UserDTO userDTO = BeanUtil.copyProperties(user, UserDTO.class);
+
+            // 3. 生成 Token
+            String token = UUID.randomUUID().toString(true);
+
+            // 4. 存入 Redis
+            String tokenKey = "login:token:" + token;
+
+            Map<String, Object> userMap = BeanUtil.beanToMap(userDTO, new HashMap<>(),
+                    CopyOptions.create()
+                            .setIgnoreNullValue(true)
+                            .setFieldValueEditor((fieldName, fieldValue) -> {
+                                if (fieldValue == null) {
+                                    return null;
+                                }
+                                return fieldValue.toString();
+                            }));
+
+            stringRedisTemplate.opsForHash().putAll(tokenKey, userMap);
+            // 设置有效期 30 分钟 (注意单位)
+            stringRedisTemplate.expire(tokenKey, 30000000, TimeUnit.MINUTES);
+
+            // 5. 写入文件
+            printWriter.print(token + "\n");
+        }
+        printWriter.close();
+        System.out.println("Token 生成完毕！");
+    }
     @Test
     void testIdWorker() throws InterruptedException {
         CountDownLatch latch = new CountDownLatch(300);
