@@ -3,8 +3,10 @@ package com.hmdp;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.bean.copier.CopyOptions;
 import com.hmdp.dto.UserDTO;
+import com.hmdp.entity.SeckillVoucher;
 import com.hmdp.entity.Shop;
 import com.hmdp.entity.User;
+import com.hmdp.service.impl.SeckillVoucherServiceImpl;
 import com.hmdp.service.impl.ShopServiceImpl;
 import com.hmdp.utils.CacheClient;
 import com.hmdp.utils.RedisIdWorker;
@@ -39,6 +41,9 @@ class HmDianPingApplicationTests {
 
     @Resource
     private ShopServiceImpl shopService;
+
+    @Resource
+    private SeckillVoucherServiceImpl seckillVoucherService;
 
     @Resource
     private RedisIdWorker redisIdWorker;
@@ -157,5 +162,20 @@ class HmDianPingApplicationTests {
         // 统计数量
         Long count = stringRedisTemplate.opsForHyperLogLog().size("hl2");
         System.out.println("count = " + count);
+    }
+
+    @Test
+    void loadSeckillVoucher() {
+        List<SeckillVoucher> list = seckillVoucherService.list();
+        if (list == null || list.isEmpty()) {
+            System.out.println("没有秒杀优惠券数据");
+            return;
+        }
+        for (SeckillVoucher voucher : list) {
+            String stockKey = "seckill:stock:" + voucher.getVoucherId();
+            stringRedisTemplate.opsForValue().set(stockKey, String.valueOf(voucher.getStock()));
+            System.out.println("预热优惠券库存成功，voucherId=" + voucher.getVoucherId() + "，stock=" + voucher.getStock());
+        }
+        System.out.println("所有秒杀优惠券库存预热完成，共 " + list.size() + " 条");
     }
 }

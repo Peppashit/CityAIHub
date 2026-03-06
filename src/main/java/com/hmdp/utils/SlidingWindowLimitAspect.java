@@ -109,19 +109,34 @@ public class SlidingWindowLimitAspect {
         // 2. 获取当前时间和窗口起始时间
         long currentTime = System.currentTimeMillis();
         long windowStartTime = currentTime - windowMillis;
-        // 3. 生成唯一请求ID
+        // 3. 生成唯一请求ID（避免重复计数）
         String requestId = UUID.randomUUID().toString();
-        // 4. 计算过期时间（秒）
-        long expireSeconds = calculateExpireSeconds(windowMillis);
-        // 5. Lua脚本（使用分数范围精确统计）
+        // 4. 计算过期时间（秒），兜底为60秒，避免负数
+        long expireSeconds = Math.max(calculateExpireSeconds(windowMillis), 60);
+
+        // 5. 修复后的Lua脚本（核心：增加参数兜底+count类型转换）
         String luaScript =
-                "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[2])\n" +  // 清理过期数据
-                        "local count = redis.call('ZCOUNT', KEYS[1], ARGV[2], ARGV[1])\n" +  // 精确统计窗口内请求
-                        "if count >= tonumber(ARGV[4]) then\n" +
+                "-- 强制转换参数为浮点型，空值兜底\n" +
+                        "local currentTime = tonumber(ARGV[1]) or 0.0\n" +
+                        "local windowStartTime = tonumber(ARGV[2]) or 0.0\n" +
+                        "local requestId = ARGV[3] or ''\n" +
+                        "local maxRequests = tonumber(ARGV[4]) or 0.0\n" +
+                        "local expireSeconds = tonumber(ARGV[5]) or 60.0\n" +
+                        "\n" +
+                        "-- 清理窗口外的过期请求\n" +
+                        "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', windowStartTime)\n" +
+                        "-- 统计窗口内请求数，转换为数字并兜底\n" +
+                        "local count = tonumber(redis.call('ZCOUNT', KEYS[1], windowStartTime, currentTime)) or 0.0\n" +
+                        "\n" +
+                        "-- 限流判断（maxRequests为0时直接放行，避免误限流）\n" +
+                        "if maxRequests > 0 and count >= maxRequests then\n" +
                         "    return 1\n" +  // 触发限流
                         "end\n" +
-                        "redis.call('ZADD', KEYS[1], ARGV[1], ARGV[3])\n" +  // 添加当前请求
-                        "redis.call('EXPIRE', KEYS[1], ARGV[5])\n" +  // 设置过期时间
+                        "\n" +
+                        "-- 记录当前请求（分值为当前时间戳，确保浮点型）\n" +
+                        "redis.call('ZADD', KEYS[1], currentTime, requestId)\n" +
+                        "-- 设置过期时间（确保为正数）\n" +
+                        "redis.call('EXPIRE', KEYS[1], math.max(expireSeconds, 60))\n" +
                         "return 0";  // 允许通过
 
         try {
@@ -131,12 +146,17 @@ public class SlidingWindowLimitAspect {
                     luaScript,
                     RScript.ReturnType.INTEGER,
                     Collections.singletonList(key),
-                    currentTime, windowStartTime, requestId, maxRequests, expireSeconds
+                    (double) currentTime,  // 浮点型传递
+                    (double) windowStartTime,
+                    requestId,
+                    (double) maxRequests,
+                    (double) expireSeconds
             );
+            // 返回true表示触发限流，false表示放行
             return result != null && result == 1;
         } catch (Exception e) {
-            log.error("限流服务异常，降级放行", e);
-            return false; // Redis故障时允许请求
+            log.error("限流服务异常，降级放行，key:{}", key, e);
+            return false; // Redis故障时允许请求通过
         }
     }
     private long calculateExpireSeconds(long windowMillis) {
