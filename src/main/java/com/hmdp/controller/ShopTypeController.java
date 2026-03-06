@@ -4,6 +4,7 @@ package com.hmdp.controller;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.ShopType;
 import com.hmdp.service.IShopTypeService;
+import com.hmdp.utils.SlidingWindowLimit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +23,7 @@ import java.util.List;
 @RestController
 @Slf4j
 @RequestMapping("/shop-type")
+@SlidingWindowLimit(globalLimit = true)
 public class ShopTypeController {
     @Resource
     private IShopTypeService typeService;

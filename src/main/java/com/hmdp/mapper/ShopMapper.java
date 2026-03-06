@@ -23,4 +23,6 @@ public interface ShopMapper extends BaseMapper<Shop> {
      */
     @Select("SELECT id FROM tb_shop LIMIT #{offset}, #{limit}")
     List<Long> selectAllIds(@Param("offset") int offset, @Param("limit") int limit);
+
+
 }

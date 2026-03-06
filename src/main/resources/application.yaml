@@ -5,20 +5,19 @@ spring:
     name: hm-dianping
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://192.168.238.128:3306/hm-dianping?useSSL=false&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3306/hm-dianping?useSSL=false&serverTimezone=UTC
     username: root
     password: 123456
   redis:
-    data:
-      host: 192.168.238.128
-      port: 6379
-      password: 123456
-      lettuce:
-        pool:
-          max-active: 10
-          max-idle: 10
-          min-idle: 1
-          time-between-eviction-runs: 10s
+    password: 123456
+    host: localhost
+    port: 6379
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 10
+        min-idle: 1
+        time-between-eviction-runs: 10s
   rabbitmq:
     host: localhost      # 重点：直接填 localhost
     port: 5672           # 注意：代码连的是 5672，浏览器看的是 15672
@@ -36,4 +35,31 @@ mybatis-plus:
   configuration:
     # 开启 SQL 打印，这样你就能看到到底执行了什么 SQL
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
-    type-aliases-package: com.hmdp.entity # 别名扫描包
+    type-aliases-package: com.hmdp.entity # 别名扫描包langchain4j:
+  open-ai:
+    chat-model:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api-key: sk-a6aa17e721e342d69bfc78ab022f7127
+      model-name: qwen-plus
+      log-requests: true
+      log-responses: true
+    streaming-chat-model:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api-key: sk-a6aa17e721e342d69bfc78ab022f7127
+      model-name: qwen-plus
+      log-requests: true
+      log-responses: true
+    embedding-model:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api-key: sk-a6aa17e721e342d69bfc78ab022f7127
+      model-name: text-embedding-v3
+      log-requests: true
+      log-responses: true
+      max-segments-per-batch: 10
+  community:
+    redis:
+      host: localhost
+      port: 6379
+      password: 123456
+
+

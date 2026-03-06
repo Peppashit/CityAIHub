@@ -29,12 +29,32 @@ public class SimpleRedisLock implements ILock {
 
     @Override
     public boolean tryLock(long timeoutSec) {
-        // 获取线程标示
+        return tryLock(0, timeoutSec, TimeUnit.SECONDS);
+    }
+
+    public boolean tryLock(long waitTime, long leaseTime, TimeUnit unit) {
         String threadId = ID_PREFIX + Thread.currentThread().getId();
-        // 获取锁
-        Boolean success = stringRedisTemplate.opsForValue()
-                .setIfAbsent(KEY_PREFIX + name, threadId, timeoutSec, TimeUnit.SECONDS);
-        return Boolean.TRUE.equals(success);
+        long waitTimeMillis = unit.toMillis(waitTime);
+        long startTime = System.currentTimeMillis();
+        
+        while (true) {
+            Boolean success = stringRedisTemplate.opsForValue()
+                    .setIfAbsent(KEY_PREFIX + name, threadId, leaseTime, TimeUnit.SECONDS);
+            if (Boolean.TRUE.equals(success)) {
+                return true;
+            }
+            
+            if (System.currentTimeMillis() - startTime >= waitTimeMillis) {
+                return false;
+            }
+            
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
     }
 
     @Override

@@ -37,7 +37,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
-
+        <!-- AspectJ核心依赖（@Aspect注解的来源） -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+            <version>1.9.20</version> <!-- 版本和Spring Boot匹配即可，比如2.7.x配1.9.20 -->
+        </dependency>
         <!-- 关键：手动添加适配 Spring Boot 2.x 的适配器 -->
         <dependency>
             <groupId>org.redisson</groupId>
