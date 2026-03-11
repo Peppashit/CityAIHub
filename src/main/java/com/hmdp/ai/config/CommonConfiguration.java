@@ -63,17 +63,6 @@ public class CommonConfiguration {
                 .build();
     }
 
-    @Bean
-    public ChatClient gameChatClient(OpenAiChatModel model, ChatMemory chatMemory) {
-        return ChatClient
-                .builder(model)
-                .defaultSystem(SystemConstants.GAME_SYSTEM_PROMPT)
-                .defaultAdvisors(
-                        new SimpleLoggerAdvisor(),
-                        new MessageChatMemoryAdvisor(chatMemory)
-                )
-                .build();
-    }
 
     @Bean
     public ChatClient serviceChatClient(AlibabaOpenAiChatModel model, ChatMemory chatMemory, CourseTools courseTools) {
