@@ -6,7 +6,7 @@ import com.hmdp.service.IFollowService;
 import com.hmdp.utils.SlidingWindowLimit;
 import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * <p>

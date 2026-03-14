@@ -10,7 +10,7 @@ spring:
     password: 123456
   ai:
     openai:
-      api-key: ${OPENAI_API_KEY}
+      api-key: sk-a6aa17e721e342d69bfc78ab022f7127
       base-url: https://dashscope.aliyuncs.com/compatible-mode
       chat:
         options:
