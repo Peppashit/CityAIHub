@@ -1,5 +1,6 @@
 package com.hmdp.ai.agent.loop;
 
+import com.hmdp.component.AgentLoopObserver;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -19,7 +20,8 @@ class AgentLoopExecutorTest {
         ManualToolAgentLoopExecutor manualToolAgentLoopExecutor = mock(ManualToolAgentLoopExecutor.class);
         AgentLoopExecution execution = new AgentLoopExecution();
         execution.setFinalAnswer("ok");
-        when(manualToolAgentLoopExecutor.execute(any(AgentLoopRequest.class), anyList())).thenReturn(execution);
+        when(manualToolAgentLoopExecutor.execute(any(AgentLoopRequest.class), anyList(), any(AgentLoopObserver.class)))
+                .thenReturn(execution);
 
         AgentLoopExecutor executor = new AgentLoopExecutor(manualToolAgentLoopExecutor);
         AgentLoopRequest request = new AgentLoopRequest();
@@ -30,6 +32,6 @@ class AgentLoopExecutorTest {
 
         assertEquals("MULTI_AGENT", result.getScene());
         assertNotNull(result.getAgentLoopExecution());
-        verify(manualToolAgentLoopExecutor).execute(any(AgentLoopRequest.class), anyList());
+        verify(manualToolAgentLoopExecutor).execute(any(AgentLoopRequest.class), anyList(), any(AgentLoopObserver.class));
     }
 }

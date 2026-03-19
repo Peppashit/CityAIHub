@@ -1,47 +1,58 @@
 package com.hmdp.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.connection.RedisPassword;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import org.springframework.util.StringUtils;
 
 @Configuration
 public class RedisConfig {
 
+    @Value("${spring.data.redis.host:${spring.redis.host:localhost}}")
+    private String host;
+
+    @Value("${spring.data.redis.port:${spring.redis.port:6379}}")
+    private int port;
+
+    @Value("${spring.data.redis.password:${spring.redis.password:}}")
+    private String password;
+
+    @Value("${spring.data.redis.database:${spring.redis.database:0}}")
+    private int database;
+
     /**
      * 配置独立的Redis连接工厂，避免与Redisson产生冲突
-     * 解决StackOverflowError问题
      */
     @Bean
     public LettuceConnectionFactory redisConnectionFactory() {
-        RedisStandaloneConfiguration config = new RedisStandaloneConfiguration();
-        config.setHostName("localhost");
-        config.setPort(6379);
-        config.setPassword("123456");
+        RedisStandaloneConfiguration config = new RedisStandaloneConfiguration(host, port);
+        config.setDatabase(database);
+        if (StringUtils.hasText(password)) {
+            config.setPassword(RedisPassword.of(password));
+        }
         return new LettuceConnectionFactory(config);
     }
 
     /**
      * 配置StringRedisTemplate，使用独立的连接工厂
-     * 避免与Redisson配置产生冲突
      */
     @Bean
     @Primary
     public StringRedisTemplate stringRedisTemplate() {
         StringRedisTemplate template = new StringRedisTemplate();
         template.setConnectionFactory(redisConnectionFactory());
-        // 明确设置序列化器，避免递归调用
         template.setKeySerializer(new StringRedisSerializer());
         template.setValueSerializer(new StringRedisSerializer());
         template.setHashKeySerializer(new StringRedisSerializer());
         template.setHashValueSerializer(new StringRedisSerializer());
-        // 禁用事务支持，避免复杂交互
         template.setEnableTransactionSupport(false);
-        // 设置连接池配置
         template.setExposeConnection(false);
         return template;
     }
@@ -53,7 +64,6 @@ public class RedisConfig {
     public RedisTemplate<Object, Object> redisTemplate() {
         RedisTemplate<Object, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(redisConnectionFactory());
-        // 设置序列化器
         template.setKeySerializer(new StringRedisSerializer());
         template.setValueSerializer(new StringRedisSerializer());
         template.setHashKeySerializer(new StringRedisSerializer());

@@ -1,25 +1,23 @@
 package com.hmdp.service.impl;
 
-import cn.hutool.json.JSONUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.hmdp.dto.Result;
+import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.VoucherOrder;
 import com.hmdp.service.IPaymentService;
 import com.hmdp.service.IVoucherOrderService;
-import com.hmdp.service.ISeckillVoucherService;
-import com.hmdp.utils.RedisIdWorker;
 import com.hmdp.utils.SimpleRedisLock;
 import com.hmdp.utils.UserHolder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
 import static com.hmdp.utils.RedisConstants.ORDER_PAYMENT_LOCK_PREFIX;
+import static com.hmdp.utils.RedisConstants.SECKILL_ORDER_PENDING_KEY;
 
 @Slf4j
 @Service
@@ -27,12 +25,7 @@ import static com.hmdp.utils.RedisConstants.ORDER_PAYMENT_LOCK_PREFIX;
 public class PaymentServiceImpl implements IPaymentService {
 
     private final IVoucherOrderService voucherOrderService;
-    private final ISeckillVoucherService seckillVoucherService;
     private final StringRedisTemplate stringRedisTemplate;
-    private final RabbitTemplate rabbitTemplate;
-    private final RedisIdWorker redisIdWorker;
-
-    private static final long ORDER_PAYMENT_TIMEOUT = 15;
 
     @Override
     public Result createPayment(Long orderId, Integer payType) {
@@ -113,9 +106,18 @@ public class PaymentServiceImpl implements IPaymentService {
     @Override
     public Result checkPaymentStatus(Long orderId) {
         VoucherOrder order = voucherOrderService.getById(orderId);
-        if (order == null) {
+        if (order != null) {
+            return Result.ok(order.getStatus());
+        }
+
+        UserDTO user = UserHolder.getUser();
+        String pendingUserId = stringRedisTemplate.opsForValue().get(SECKILL_ORDER_PENDING_KEY + orderId);
+        if (!StringUtils.hasText(pendingUserId)) {
             return Result.fail("订单不存在");
         }
-        return Result.ok(order.getStatus());
+        if (user == null || user.getId() == null || !pendingUserId.equals(String.valueOf(user.getId()))) {
+            return Result.fail("订单不属于当前用户");
+        }
+        return Result.ok(0);
     }
 }

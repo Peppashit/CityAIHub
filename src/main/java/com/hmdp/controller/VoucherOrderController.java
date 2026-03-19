@@ -28,6 +28,11 @@ public class VoucherOrderController {
     @Resource
     private IVoucherOrderService voucherOrderService;
 
+    @PostMapping("/buy/{id}")
+    public Result buyVoucher(@PathVariable("id") Long voucherId) {
+        return voucherOrderService.buyVoucher(voucherId);
+    }
+
     /**
      * 抢购秒杀券 - 双重限流保护
      * 第一层：全局限流，保护系统不被过载

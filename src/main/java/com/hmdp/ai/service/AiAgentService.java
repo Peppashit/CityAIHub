@@ -1,18 +1,24 @@
 package com.hmdp.ai.service;
 
-import com.hmdp.ai.dto.AgentChatRequest;
 import com.hmdp.ai.dto.AgentRecommendRequest;
 import com.hmdp.ai.dto.AgentRecommendResponse;
 import com.hmdp.ai.dto.ConversationSummaryDTO;
 import com.hmdp.ai.dto.IndexRebuildResponse;
 import com.hmdp.ai.dto.MessageDTO;
 import com.hmdp.ai.dto.ShopInsightResponse;
+import com.hmdp.dto.CreateChatMessageRequest;
+import com.hmdp.dto.CreateChatMessageResponse;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
 public interface AiAgentService {
 
-    ChatStreamSession chat(AgentChatRequest request);
+    ConversationSummaryDTO createConversation();
+
+    CreateChatMessageResponse createChatMessage(CreateChatMessageRequest request);
+
+    SseEmitter streamConversation(Long conversationId);
 
     List<ConversationSummaryDTO> listConversations();
 

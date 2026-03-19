@@ -20,6 +20,17 @@ public class MvcConfig implements WebMvcConfigurer {
         // 登录拦截器
         registry.addInterceptor(new LoginInterceptor())
                 .excludePathPatterns(
+                        "/",
+                        "/index.html",
+                        "/favicon.ico",
+                        "/error",
+                        "/**/*.css",
+                        "/**/*.js",
+                        "/**/*.png",
+                        "/**/*.jpg",
+                        "/**/*.jpeg",
+                        "/**/*.svg",
+                        "/**/*.ico",
                         "/shop/**",
                         "/voucher/**",
                         "/shop-type/**",
