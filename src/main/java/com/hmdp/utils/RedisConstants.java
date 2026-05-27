@@ -22,6 +22,13 @@ public class RedisConstants {
     public static final String SHOP_GEO_KEY = "shop:geo:";
     public static final String USER_SIGN_KEY = "sign:";
 
+    public static final String CACHE_BLOG_HOT_KEY = "cache:blog:hot:page:";
+    public static final Long CACHE_BLOG_HOT_TTL = 30L;
+    public static final String CACHE_BLOG_USER_KEY = "cache:blog:user:";
+    public static final Long CACHE_BLOG_USER_TTL = 10L;
+    public static final String CACHE_BLOG_OTHER_USER_KEY = "cache:blog:other-user:";
+    public static final Long CACHE_BLOG_OTHER_USER_TTL = 30L;
+
     public static final String ORDER_PAYMENT_LOCK_PREFIX = "lock:order:payment:";
     public static final String ORDER_TIMEOUT_LOCK_PREFIX = "lock:order:timeout:";
 }
