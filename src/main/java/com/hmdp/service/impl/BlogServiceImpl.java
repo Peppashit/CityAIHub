@@ -2,6 +2,7 @@ package com.hmdp.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.dto.Result;
@@ -25,10 +26,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-import static com.hmdp.utils.RedisConstants.BLOG_LIKED_KEY;
-import static com.hmdp.utils.RedisConstants.FEED_KEY;
+import static com.hmdp.utils.RedisConstants.*;
 
 /**
  * <p>
@@ -52,17 +53,29 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
     @Override
     public Result queryHotBlog(Integer current) {
-        // 根据用户查询
+        // 先从缓存查询
+        String cacheKey = CACHE_BLOG_HOT_KEY + current;
+        String cachedJson = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (StrUtil.isNotBlank(cachedJson)) {
+            List<Blog> records = JSONUtil.toList(cachedJson, Blog.class);
+            return Result.ok(records);
+        }
+
+        // 缓存未命中，查询数据库
         Page<Blog> page = query()
                 .orderByDesc("liked")
                 .page(new Page<>(current, SystemConstants.MAX_PAGE_SIZE));
-        // 获取当前页数据
         List<Blog> records = page.getRecords();
-        // 查询用户
+        
+        // 查询用户信息和点赞状态
         records.forEach(blog -> {
             this.queryBlogUser(blog);
             this.isBlogLiked(blog);
         });
+        
+        // 写入缓存
+        stringRedisTemplate.opsForValue().set(cacheKey, JSONUtil.toJsonStr(records), CACHE_BLOG_HOT_TTL, TimeUnit.MINUTES);
+        
         return Result.ok(records);
     }
 
@@ -152,17 +165,21 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         if(!isSuccess){
             return Result.fail("新增笔记失败!");
         }
-        // 3.查询笔记作者的所有粉丝 select * from tb_follow where follow_user_id = ?
+        // 3.清除热博客缓存（新笔记发布时清除所有页面的热博客缓存）
+        clearHotBlogCache();
+        // 4.清除当前用户的个人博客缓存
+        clearUserBlogCache(user.getId());
+        // 5.查询笔记作者的所有粉丝 select * from tb_follow where follow_user_id = ?
         List<Follow> follows = followService.query().eq("follow_user_id", user.getId()).list();
-        // 4.推送笔记id给所有粉丝
+        // 6.推送笔记id给所有粉丝
         for (Follow follow : follows) {
-            // 4.1.获取粉丝id
+            // 6.1.获取粉丝id
             Long userId = follow.getUserId();
-            // 4.2.推送
+            // 6.2.推送
             String key = FEED_KEY + userId;
             stringRedisTemplate.opsForZSet().add(key, blog.getId().toString(), System.currentTimeMillis());
         }
-        // 5.返回id
+        // 7.返回id
         return Result.ok(blog.getId());
     }
 
@@ -220,5 +237,55 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         User user = userService.getById(userId);
         blog.setName(user.getNickName());
         blog.setIcon(user.getIcon());
+    }
+
+    @Override
+    public Result queryBlogByUserId(Integer current, Long userId) {
+        // 判断是否是当前登录用户
+        UserDTO currentUser = UserHolder.getUser();
+        boolean isCurrentUser = currentUser != null && currentUser.getId().equals(userId);
+        
+        // 先从缓存查询
+        String cacheKeyPrefix = isCurrentUser ? CACHE_BLOG_USER_KEY : CACHE_BLOG_OTHER_USER_KEY;
+        String cacheKey = cacheKeyPrefix + userId + ":page:" + current;
+        String cachedJson = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (StrUtil.isNotBlank(cachedJson)) {
+            List<Blog> records = JSONUtil.toList(cachedJson, Blog.class);
+            return Result.ok(records);
+        }
+
+        // 缓存未命中，查询数据库
+        Page<Blog> page = query()
+                .eq("user_id", userId)
+                .page(new Page<>(current, SystemConstants.MAX_PAGE_SIZE));
+        List<Blog> records = page.getRecords();
+        
+        // 查询用户信息和点赞状态
+        records.forEach(blog -> {
+            this.queryBlogUser(blog);
+            this.isBlogLiked(blog);
+        });
+        
+        // 写入缓存
+        long ttl = isCurrentUser ? CACHE_BLOG_USER_TTL : CACHE_BLOG_OTHER_USER_TTL;
+        stringRedisTemplate.opsForValue().set(cacheKey, JSONUtil.toJsonStr(records), ttl, TimeUnit.MINUTES);
+        
+        return Result.ok(records);
+    }
+
+    private void clearHotBlogCache() {
+        // 清除所有页面的热博客缓存，假设最多5页
+        for (int i = 1; i <= 5; i++) {
+            String cacheKey = CACHE_BLOG_HOT_KEY + i;
+            stringRedisTemplate.delete(cacheKey);
+        }
+    }
+
+    private void clearUserBlogCache(Long userId) {
+        // 清除该用户的所有页面的博客缓存，假设最多5页
+        for (int i = 1; i <= 5; i++) {
+            String cacheKey = CACHE_BLOG_USER_KEY + userId + ":page:" + i;
+            stringRedisTemplate.delete(cacheKey);
+        }
     }
 }
